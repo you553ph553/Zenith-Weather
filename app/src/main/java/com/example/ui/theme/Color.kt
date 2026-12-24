@@ -1,0 +1,53 @@
+package com.example.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Light editorial palette — sunlit parchment & Mediterranean slate
+val ParchmentBg = Color(0xFFF6F2EA)
+val IvorySurface = Color(0xFFFFFCF7)
+val LinenSurfaceVariant = Color(0xFFEDE7DC)
+val HairlineLight = Color(0xFFE0D9CC)
+val InkPrimaryLight = Color(0xFF15222E)
+val InkSecondaryLight = Color(0xFF566573)
+val InkMutedLight = Color(0xFF7B8894)
+val TerracottaAmberLight = Color(0xFFD96F26)
+val SunGoldLight = Color(0xFFF2A538)
+val OceanTealLight = Color(0xFF1E788E)
+val SoftTealContainerLight = Color(0xFFDDEEF2)
+val SoftAmberContainerLight = Color(0xFFFCECD7)
+val ErrorRedLight = Color(0xFFB33A3A)
+val ErrorContainerLight = Color(0xFFFCE8E6)
+
+// Dark observatory palette — deep coastal twilight slate
+val ObservatoryBg = Color(0xFF0D1620)
+val SlateSurface = Color(0xFF15212E)
+val DeepSlateVariant = Color(0xFF1D2C3C)
+val HairlineDark = Color(0xFF283A4D)
+val InkPrimaryDark = Color(0xFFF2EEE6)
+val InkSecondaryDark = Color(0xFF9FB0BF)
+val InkMutedDark = Color(0xFF738596)
+val SaffronAmberDark = Color(0xFFF5B249)
+val SunGoldDark = Color(0xFFF8CA6A)
+val SeafoamTealDark = Color(0xFF52B2C9)
+val SoftTealContainerDark = Color(0xFF1B3A46)
+val SoftAmberContainerDark = Color(0xFF3A2C18)
+val ErrorRedDark = Color(0xFFF28B82)
+val ErrorContainerDark = Color(0xFF3C1F1F)
+
+// Weather icon semantic palette
+val IconSunCore = Color(0xFFF5A623)
+val IconSunGlow = Color(0xFFFFD166)
+val IconMoonBody = Color(0xFFE2E8F0)
+val IconMoonShade = Color(0xFF94A3B8)
+val IconStar = Color(0xFFFDE68A)
+val IconCloudLight = Color(0xFFFFFFFF)
+val IconCloudLightEdge = Color(0xFFCBD5E1)
+val IconCloudDark = Color(0xFFCFD8E3)
+val IconCloudHeavy = Color(0xFF64748B)
+val IconRain = Color(0xFF3898B8)
+val IconSnow = Color(0xFF93C5FD)
+val IconLightning = Color(0xFFFACC15)
+val TempCool = Color(0xFF3898B8)
+val TempMild = Color(0xFF7AC098)
+val TempWarm = Color(0xFFF2A538)
+val TempHot = Color(0xFFD96126)

@@ -1,0 +1,6 @@
+{
+  "name": "Zénith Météo",
+  "description": "Application météo moderne en français utilisant Open-Meteo et localisation IP sans permission.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
