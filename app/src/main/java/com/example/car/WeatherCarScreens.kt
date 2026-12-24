@@ -1,17 +1,23 @@
 package com.example.car
 
+import android.graphics.Rect
+import androidx.car.app.AppManager
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
+import androidx.car.app.SurfaceCallback
+import androidx.car.app.SurfaceContainer
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarColor
 import androidx.car.app.model.CarIcon
+import androidx.car.app.model.Header
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Pane
 import androidx.car.app.model.PaneTemplate
 import androidx.car.app.model.Row
 import androidx.car.app.model.Template
+import androidx.car.app.navigation.model.MapWithContentTemplate
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -34,8 +40,9 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Primary distraction-safe Android Auto full-screen weather dashboard template.
- * Uses vibrant Gradient Weather-inspired CarIcon badges and concise French metrics.
+ * Primary Android Auto screen using MapWithContentTemplate + SurfaceCallback
+ * so the car displays the exact same full-bleed Gradient Weather view as the phone
+ * (sky-reactive gradient, starfield, hero temperature, icon, sun arc, metrics, 24h & 5d).
  */
 class WeatherDashboardCarScreen(carContext: CarContext) : Screen(carContext) {
 
@@ -46,18 +53,73 @@ class WeatherDashboardCarScreen(carContext: CarContext) : Screen(carContext) {
     private var forecast: WeatherForecast? = null
     private var isLoading: Boolean = true
     private var errorText: String? = null
+    private var isAmoled: Boolean = prefs.isAmoledMode()
+
+    private var surfaceContainer: SurfaceContainer? = null
+    private var visibleArea: Rect? = null
+
+    private val surfaceCallback = object : SurfaceCallback {
+        override fun onSurfaceAvailable(surfaceContainer: SurfaceContainer) {
+            this@WeatherDashboardCarScreen.surfaceContainer = surfaceContainer
+            drawWeatherSurface()
+        }
+
+        override fun onVisibleAreaChanged(visibleArea: Rect) {
+            this@WeatherDashboardCarScreen.visibleArea = visibleArea
+            drawWeatherSurface()
+        }
+
+        override fun onStableAreaChanged(stableArea: Rect) {
+            if (this@WeatherDashboardCarScreen.visibleArea == null) {
+                this@WeatherDashboardCarScreen.visibleArea = stableArea
+            }
+            drawWeatherSurface()
+        }
+
+        override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) {
+            this@WeatherDashboardCarScreen.surfaceContainer = null
+        }
+    }
 
     init {
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onCreate(owner: LifecycleOwner) {
+                runCatching {
+                    carContext.getCarService(AppManager::class.java)
+                        .setSurfaceCallback(surfaceCallback)
+                }
                 loadWeather()
                 startAutoRefresh()
             }
 
             override fun onDestroy(owner: LifecycleOwner) {
+                runCatching {
+                    carContext.getCarService(AppManager::class.java)
+                        .setSurfaceCallback(null)
+                }
                 scope.cancel()
             }
         })
+    }
+
+    private fun drawWeatherSurface() {
+        val container = surfaceContainer ?: return
+        val surface = container.surface ?: return
+        if (!surface.isValid || container.width <= 0 || container.height <= 0) return
+
+        val canvas = runCatching { surface.lockCanvas(null) }.getOrNull() ?: return
+        try {
+            WeatherBitmapRenderer.renderCarFullSurface(
+                canvas = canvas,
+                widthPx = container.width,
+                heightPx = container.height,
+                visibleArea = visibleArea,
+                forecast = forecast,
+                amoledMode = isAmoled
+            )
+        } finally {
+            runCatching { surface.unlockCanvasAndPost(canvas) }
+        }
     }
 
     private fun startAutoRefresh() {
@@ -83,17 +145,32 @@ class WeatherDashboardCarScreen(carContext: CarContext) : Screen(carContext) {
                 GradientWeatherWidgetProvider.notifyAllWidgets(carContext)
                 isLoading = false
                 errorText = null
+                drawWeatherSurface()
                 invalidate()
             }.onFailure {
                 isLoading = false
                 errorText = "Connexion indisponible. Touchez Actualiser."
+                drawWeatherSurface()
                 invalidate()
             }
         }
     }
 
+    private fun toggleAmoled() {
+        isAmoled = !isAmoled
+        prefs.saveAmoledMode(isAmoled)
+        drawWeatherSurface()
+        invalidate()
+    }
+
     override fun onGetTemplate(): Template {
         val actionStrip = ActionStrip.Builder()
+            .addAction(
+                Action.Builder()
+                    .setTitle(if (isAmoled) "Dégradé" else "AMOLED")
+                    .setOnClickListener { toggleAmoled() }
+                    .build()
+            )
             .addAction(
                 Action.Builder()
                     .setTitle("Actualiser")
@@ -129,7 +206,7 @@ class WeatherDashboardCarScreen(carContext: CarContext) : Screen(carContext) {
             else -> {
                 val desc = WmoWeatherHelper.descriptionFr(current.weatherCode, current.isDay)
                 val badge = WeatherBitmapRenderer.renderCarBadgeIcon(
-                    sizePx = 220,
+                    sizePx = 160,
                     weatherCode = current.weatherCode,
                     isDay = current.isDay
                 )
@@ -137,32 +214,17 @@ class WeatherDashboardCarScreen(carContext: CarContext) : Screen(carContext) {
 
                 val today = current.daily.firstOrNull()
                 val minMaxLine = if (today != null) {
-                    " · Min ${today.minTemp.roundToInt()}° / Max ${today.maxTemp.roundToInt()}°"
+                    "Min ${today.minTemp.roundToInt()}° / Max ${today.maxTemp.roundToInt()}°"
                 } else ""
-
-                paneBuilder.addRow(
-                    Row.Builder()
-                        .setTitle("${current.currentTemp.roundToInt()}°  ·  $desc")
-                        .addText("${current.city.name}$minMaxLine")
-                        .build()
-                )
-                paneBuilder.addRow(
-                    Row.Builder()
-                        .setTitle("Ressenti ${current.apparentTemp.roundToInt()}°  ·  Humidité ${current.humidity}%")
-                        .addText("Vent ${current.windSpeedKmh.roundToInt()} km/h (${WmoWeatherHelper.windCardinalFr(current.windDirectionDeg)})")
-                        .build()
-                )
-                val rise = current.sunriseIso.substringAfter('T', "").take(5).ifEmpty { "--:--" }
-                val set = current.sunsetIso.substringAfter('T', "").take(5).ifEmpty { "--:--" }
                 val updated = SimpleDateFormat("HH:mm", Locale.FRENCH)
                     .format(Date(current.fetchedAtMillis))
+
                 paneBuilder.addRow(
                     Row.Builder()
-                        .setTitle("Soleil : $rise → $set")
-                        .addText("Mis à jour à $updated · Auto 30 min")
+                        .setTitle("${current.currentTemp.roundToInt()}° · $desc")
+                        .addText(if (minMaxLine.isNotEmpty()) "$minMaxLine · Mis à jour $updated" else "Mis à jour $updated")
                         .build()
                 )
-
                 paneBuilder.addAction(
                     Action.Builder()
                         .setTitle("24 heures")
@@ -182,10 +244,17 @@ class WeatherDashboardCarScreen(carContext: CarContext) : Screen(carContext) {
             }
         }
 
-        val title = current?.city?.name ?: "Zénith Météo"
-        return PaneTemplate.Builder(paneBuilder.build())
-            .setTitle(title)
-            .setHeaderAction(Action.APP_ICON)
+        val header = Header.Builder()
+            .setStartHeaderAction(Action.APP_ICON)
+            .setTitle(current?.city?.name ?: "Zénith Météo")
+            .build()
+
+        val contentTemplate = PaneTemplate.Builder(paneBuilder.build())
+            .setHeader(header)
+            .build()
+
+        return MapWithContentTemplate.Builder()
+            .setContentTemplate(contentTemplate)
             .setActionStrip(actionStrip)
             .build()
     }
@@ -201,7 +270,6 @@ class WeatherHourlyCarScreen(
 
     override fun onGetTemplate(): Template {
         val listBuilder = ItemList.Builder()
-        // Show 6 evenly spaced key hours for safe driver glanceability
         val sampled = forecast.hourly.filterIndexed { index, _ -> index % 4 == 0 }.take(6)
         sampled.forEach { item ->
             val iconBmp = WeatherBitmapRenderer.renderCarBadgeIcon(

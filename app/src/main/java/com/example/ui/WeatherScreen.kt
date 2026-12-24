@@ -202,8 +202,7 @@ fun WeatherScreen(
                                         palette = palette,
                                         lastUpdatedLabel = uiState.lastUpdatedLabel,
                                         isRefreshing = uiState.isRefreshing,
-                                        onRefresh = onRefresh,
-                                        onOpenSearch = onToggleSearch
+                                        onRefresh = onRefresh
                                     )
                                 }
 
@@ -521,7 +520,7 @@ private fun SourceBadge(source: LocationSource) {
 }
 
 @Composable
-private fun HeroWeatherSection(
+internal fun HeroWeatherSection(
     forecast: WeatherForecast,
     palette: SkyGradientPalette,
     lastUpdatedLabel: String?,
